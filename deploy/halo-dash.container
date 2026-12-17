@@ -19,6 +19,10 @@ Volume=%h/.config/halo-dash/config.yaml:/config/config.yaml:ro
 Volume=%h/.local/share/halo-dash:/data
 Environment=HALO_CONFIG=/config/config.yaml
 Environment=HALO_STATIC=/app/web/dist
+# Optional Basic Auth. Store the password as a Podman secret:
+#   printf '%s' 'change-me' | podman secret create halo-dash-password -
+# Environment=HALO_AUTH_USER=admin
+# Secret=halo-dash-password,type=env,target=HALO_AUTH_PASSWORD
 
 [Service]
 Restart=always

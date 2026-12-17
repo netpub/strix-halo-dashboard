@@ -8,4 +8,5 @@ dist/
 data/
 web/node_modules/
 web/dist/
+.trivycache/
 .DS_Store

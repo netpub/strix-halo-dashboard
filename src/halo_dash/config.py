@@ -28,6 +28,8 @@ class Config:
     spend_poll_interval_s: float = 2.0
     backends: list[Backend] = field(default_factory=list)
     static_dir: Path | None = None
+    auth_user: str | None = None
+    auth_password: str | None = None
     sys_root: Path = Path("/sys")
     proc_root: Path = Path("/proc")
 
@@ -77,6 +79,18 @@ def load_config(path: Path | None = None) -> Config:
     if static_dir is not None and not static_dir.is_dir():
         static_dir = None
 
+    auth = raw.get("auth") or {}
+    if not isinstance(auth, dict):
+        raise SystemExit("auth must be a mapping with user and password")
+    auth_user = os.environ.get("HALO_AUTH_USER")
+    if auth_user is None:
+        auth_user = str(auth.get("user") or "")
+    auth_password = os.environ.get("HALO_AUTH_PASSWORD")
+    if auth_password is None:
+        auth_password = str(auth.get("password") or "")
+    if bool(auth_user) != bool(auth_password):
+        raise SystemExit("Authentication needs both a user and a password")
+
     history = Path(
         os.environ.get("HALO_DIRECT_HISTORY")
         or raw.get("direct_history_path")
@@ -95,6 +109,8 @@ def load_config(path: Path | None = None) -> Config:
         spend_poll_interval_s=float(raw.get("spend_poll_interval_s") or 2),
         backends=backends,
         static_dir=static_dir,
+        auth_user=auth_user or None,
+        auth_password=auth_password or None,
         sys_root=Path(os.environ.get("HALO_SYS_ROOT") or "/sys"),
         proc_root=Path(os.environ.get("HALO_PROC_ROOT") or "/proc"),
     )

@@ -1,0 +1,3 @@
+# Root in the container. The image runs under rootless Podman (deploy/halo-dash.container),
+# where container root maps to the unprivileged host user that also owns the /data volume.
+DS-0002

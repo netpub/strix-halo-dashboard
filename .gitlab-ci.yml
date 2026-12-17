@@ -1,5 +1,5 @@
-# Manual publish of main to the public GitHub mirror.
-# Feature-branch pipelines do not include this job.
+# Dependency and Containerfile scan, then a manual publish of main to the public GitHub mirror.
+# Feature-branch pipelines do not include the publish job.
 # Protected CI variables for a protected main branch:
 #   GITHUB_REPOSITORY = ORG/strix-halo-dashboard
 #   GITHUB_TOKEN      = a token that can push to that repository
@@ -7,11 +7,32 @@
 # The first publish omits it and records "Initial GitHub release".
 
 stages:
+  - scan
   - publish
+
+trivy-scan:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.77.0
+    entrypoint: [""]
+  variables:
+    TRIVY_CACHE_DIR: .trivycache
+    TRIVY_NO_PROGRESS: "true"
+  cache:
+    key: trivy
+    paths:
+      - .trivycache/
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    - trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --include-dev-deps --skip-dirs web/node_modules .
+    - trivy config --severity HIGH,CRITICAL --exit-code 1 .
 
 publish-github:
   stage: publish
   image: alpine:3.20
+  needs: [trivy-scan]
   variables:
     GIT_TERMINAL_PROMPT: "0"
     GIT_DEPTH: "0"

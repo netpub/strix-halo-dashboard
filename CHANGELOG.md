@@ -4,6 +4,19 @@ All notable changes to Local AI Monitoring are documented in this file.
 
 The project has no release tags yet. Entries follow the dates of the changes on `main`. The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 2026-12-17
+
+### Added
+
+- Optional HTTP Basic Auth for the page and all `/api` endpoints, set with `HALO_AUTH_USER` and `HALO_AUTH_PASSWORD` or `auth` in `config.yaml`. Without it the dashboard stays open and logs a warning when it listens on a non-loopback address.
+- GitLab CI scans the npm and Python lock files and the `Containerfile` with Trivy. The GitHub publish job waits for the scan.
+
+### Security
+
+- Vite 7.3.8 fixes CVE-2026-140097, remote code execution through a reachable dev server. semver 6.3.2 fixes CVE-2026-137201, a ReDoS in range parsing. Both are build-time packages only.
+- The Vite dev server listens on 127.0.0.1 only.
+- Python packages in the image come from `requirements.txt` with pinned versions and hashes. Both base images are pinned by digest, and the runtime image installs pending Debian security updates when it is built.
+
 ## 2026-10-18
 
 ### Changed

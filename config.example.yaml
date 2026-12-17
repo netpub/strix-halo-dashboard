@@ -1,4 +1,8 @@
 listen: "0.0.0.0:8787"
+# Optional HTTP Basic Auth. HALO_AUTH_USER and HALO_AUTH_PASSWORD override these.
+# auth:
+#   user: admin
+#   password: change-me
 # UI language when the browser has no saved choice. en or de.
 language: en
 # Read-only URL of the existing LiteLLM database. Postgres or SQLite.

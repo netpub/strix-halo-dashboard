@@ -1,5 +1,6 @@
 # Snippet for the existing nginx on the other machine.
-# Authentication stays there. The dashboard has no login of its own.
+# Authenticate here, or set HALO_AUTH_USER and HALO_AUTH_PASSWORD for the dashboard's own Basic Auth.
+# With auth_basic here as well, use the same credentials, because nginx passes the Authorization header on.
 # SSE needs buffering off and a long read timeout.
 
 upstream halo_dash {

@@ -33,7 +33,7 @@ On Strix Halo, models live in GTT, the system memory the GPU shares. The VRAM fi
   ```
 
 - Optional: LiteLLM with its database in Postgres or SQLite, for finished requests and user names.
-- Podman on the host. A reverse proxy such as nginx in front, because the dashboard has no login of its own.
+- Podman on the host. A reverse proxy such as nginx with TLS in front, or at least the built-in login (see [Login](#login)).
 
 A llama-server in router mode serves several models from one port. The dashboard asks it only about models that are already loaded, and it never makes the router load or wake a model.
 
@@ -65,6 +65,12 @@ Router mode needs nothing more; the dashboard reads the loaded models from the s
 
 To add a language, copy `web/src/i18n/en.ts` to a new file such as `fr.ts`, translate it, and register it in `web/src/i18n/index.tsx`. The header then offers it.
 
+### Login
+
+The dashboard can ask for a user name and password with HTTP Basic Auth. Set both `HALO_AUTH_USER` and `HALO_AUTH_PASSWORD`, or `auth.user` and `auth.password` in `config.yaml`. The login then covers the page and every `/api` endpoint, including the live stream. The browser asks once and sends the credentials with every request.
+
+Without these values the dashboard stays open, as before, and logs a warning at start when it listens on a non-loopback address. Basic Auth sends the password with every request, so use it behind TLS, for example the nginx below. If nginx already asks for a login with `auth_basic`, leave the built-in login off or use the same credentials, because nginx passes the `Authorization` header on.
+
 ## Run it on the Strix Halo host
 
 Build the image and install it as a rootless Podman Quadlet:
@@ -84,9 +90,33 @@ The container shares the host's network and process list, so it can reach llama-
 
 After an update, rebuild the image and run `systemctl --user restart halo-dash`.
 
+### Pinned dependencies and security scans
+
+The image installs Python packages from `requirements.txt`, which pins every version with hashes. The frontend uses `web/package-lock.json`. The two base images in the `Containerfile` are pinned by digest, and the build installs pending Debian security updates on top. After changing `pyproject.toml`, regenerate the Python pins:
+
+```bash
+uv pip compile pyproject.toml --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes --no-header -o requirements.txt
+```
+
+To move a base image to a newer build, look up its current digest and replace the `@sha256:` part in the `Containerfile`:
+
+```bash
+docker buildx imagetools inspect docker.io/library/python:3.12-slim-bookworm --format '{{json .Manifest.Digest}}'
+skopeo inspect --format '{{.Digest}}' docker://docker.io/library/python:3.12-slim-bookworm
+```
+
+GitLab CI runs Trivy on merge requests and on `main`. It checks both lock files, including development packages, and the `Containerfile`, and fails on high or critical findings. The GitHub publish job waits for it. `.trivyignore` lists accepted findings with the reason. To scan the built image, including the Debian packages:
+
+```bash
+podman build -t localhost/halo-dash:latest -f Containerfile .
+trivy image --severity HIGH,CRITICAL localhost/halo-dash:latest
+```
+
+Findings in Debian packages that Debian has not fixed yet remain until a fix ships. Rebuild the image from time to time to pick up new updates.
+
 ## Put it behind nginx
 
-Copy the `location` block from `deploy/nginx.conf.example` into your nginx and add your existing authentication there. The block turns off buffering so live updates arrive right away.
+Copy the `location` block from `deploy/nginx.conf.example` into your nginx and add your existing authentication there, or turn on the built-in [login](#login). The block turns off buffering so live updates arrive right away.
 
 On the Strix Halo host, open port 8787 only for the nginx machine:
 

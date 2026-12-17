@@ -2,9 +2,10 @@
 # Feature-branch pipelines do not include the publish job.
 # Protected CI variables for a protected main branch:
 #   GITHUB_REPOSITORY = ORG/strix-halo-dashboard
-#   GITHUB_TOKEN      = a token that can push to that repository
+#   GITHUB_TOKEN      = a token that can push to that repository and create releases
 # Set GITHUB_RELEASE_MESSAGE when playing the job after the first publish.
 # The first publish omits it and records "Initial GitHub release".
+# Each publish creates the GitHub release v<version> from pyproject.toml.
 
 stages:
   - scan
@@ -37,7 +38,7 @@ publish-github:
     GIT_TERMINAL_PROMPT: "0"
     GIT_DEPTH: "0"
   before_script:
-    - apk add --no-cache git
+    - apk add --no-cache git github-cli
     - git config user.name "$(git log -1 --format=%an)"
     - git config user.email "$(git log -1 --format=%ae)"
   rules:

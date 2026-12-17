@@ -1,6 +1,6 @@
 [project]
 name = "halo-dash"
-version = "0.1.0"
+version = "0.1.1"
 description = "Monitor for llama-server and LiteLLM on AMD Strix Halo"
 readme = "README.md"
 authors = [{ name = "Christoph Möller", email = "hallo@network-publishing.de" }]

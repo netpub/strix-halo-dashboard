@@ -2,6 +2,8 @@
 # Publish GitLab main to the GitHub mirror as a single squashed commit.
 # Feature branches are refused. The first push is "Initial GitHub release".
 # Later pushes fold every GitLab commit since the previous sync into one commit.
+# Each publish also creates the GitHub release v<version> from pyproject.toml,
+# so bump the version before publishing. This needs the gh CLI.
 #
 #   git remote add github git@github.com:ORG/strix-halo-dashboard.git
 #   scripts/publish-github.sh                 # first publish, from main
@@ -25,7 +27,25 @@ The first publish creates "Initial GitHub release". A later publish squashes
 everything since that sync into one commit and requires -m.
 
 The GitHub commit records the GitLab SHA in a GitLab-Commit trailer.
+Every publish creates the GitHub release v<version> from pyproject.toml on
+that commit, with the same message as release notes. The tag must be new.
+If GitHub main is already current but its release is missing, the script
+creates only the release.
 EOF
+}
+
+github_repo() {
+  if [ -n "${GITHUB_REPOSITORY:-}" ]; then
+    printf '%s\n' "$GITHUB_REPOSITORY"
+    return
+  fi
+  git remote get-url "$remote" | sed -e 's#^.*github\.com[:/]##' -e 's#\.git$##'
+}
+
+create_release() {
+  # $1 commit on GitHub main, $2 release notes
+  gh release create "$tag" --repo "$repo" --target "$1" --title "$tag" --notes "$2"
+  echo "Created GitHub release $tag in $repo."
 }
 
 while [ $# -gt 0 ]; do
@@ -96,6 +116,22 @@ if ! git remote get-url "$remote" >/dev/null 2>&1; then
   fi
 fi
 
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)
+if [ -z "$version" ]; then
+  echo "Cannot read the version from pyproject.toml." >&2
+  exit 1
+fi
+tag="v$version"
+repo=$(github_repo)
+
+if [ -z "${GH_TOKEN:-}" ] && [ -n "${GITHUB_TOKEN:-}" ]; then
+  export GH_TOKEN="$GITHUB_TOKEN"
+fi
+if ! command -v gh >/dev/null 2>&1; then
+  echo "The gh CLI is needed to create the GitHub release." >&2
+  exit 1
+fi
+
 export GIT_TERMINAL_PROMPT=0
 git fetch origin main
 
@@ -136,6 +172,16 @@ else
   fi
   if [ "$synced" = "$origin_sha" ]; then
     echo "GitHub already matches origin/main ($origin_sha)."
+    if git ls-remote --exit-code "$remote" "refs/tags/$tag" >/dev/null 2>&1; then
+      exit 0
+    fi
+    notes=$(git log -1 --format=%B "$remote/main" | sed '/^GitLab-Commit: /d')
+    echo "Release $tag is missing."
+    if [ "$dry_run" -eq 1 ]; then
+      echo "Dry run: not creating it."
+      exit 0
+    fi
+    create_release "$(git rev-parse "$remote/main")" "$notes"
     exit 0
   fi
   if ! git cat-file -e "$synced^{commit}" 2>/dev/null; then
@@ -161,7 +207,12 @@ else
   subject=$message
 fi
 
-printf 'Publishing %s\n' "$subject"
+if git ls-remote --exit-code "$remote" "refs/tags/$tag" >/dev/null 2>&1; then
+  echo "Tag $tag already exists on GitHub. Bump the version in pyproject.toml first." >&2
+  exit 1
+fi
+
+printf 'Publishing %s as %s\n' "$subject" "$tag"
 if [ "$has_main" -eq 1 ]; then
   git log --oneline "$synced..origin/main"
 fi
@@ -182,3 +233,4 @@ fi
 
 git push "$remote" "$new:refs/heads/main"
 echo "Pushed $new to $remote main (GitLab $origin_sha)."
+create_release "$new" "$subject"

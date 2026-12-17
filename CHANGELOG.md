@@ -2,9 +2,15 @@
 
 All notable changes to Local AI Monitoring are documented in this file.
 
-The project has no release tags yet. Entries follow the dates of the changes on `main`. The format is based on [Keep a Changelog](https://keepachangelog.com/).
+Releases are tagged on GitHub from the version in `pyproject.toml`. Older entries follow the dates of the changes on `main`. The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 2026-12-17
+## 0.1.1 - 2026-12-17
+
+### Changed
+
+- Publishing to GitHub also creates a GitHub release, tagged `v` plus the version in `pyproject.toml`.
+
+## 0.1.0 - 2026-12-17
 
 ### Added
 
